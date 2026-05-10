@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 
 from src.data.generate_synthetic import generate
+from src.evaluation.backtest import rolling_folds
 from src.evaluation.metrics import bias, pinball, wape
 from src.features.build import build_features
 
@@ -20,3 +21,10 @@ def test_metrics() -> None:
     assert wape([10, 10], [8, 12]) == 0.2
     assert bias([10, 10], [11, 11]) == 0.1
     assert np.isclose(pinball([10], [8], 0.9), 1.8)
+
+
+def test_folds_do_not_overlap() -> None:
+    folds = list(rolling_folds(generate(1, 2, 300)))
+    assert len(folds) == 5
+    for train, test in folds:
+        assert train["date"].max() < test["date"].min()
