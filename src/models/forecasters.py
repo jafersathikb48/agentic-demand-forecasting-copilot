@@ -2,12 +2,13 @@
 import warnings
 from typing import Protocol
 
+import lightgbm as lgb
 import numpy as np
 import pandas as pd
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
 
 from src.config import HORIZON
-from src.features.build import KEYS
+from src.features.build import KEYS, feature_columns
 
 
 class Forecaster(Protocol):
@@ -43,3 +44,23 @@ class ETS:
             steps = (g["date"] - start).dt.days.to_numpy()
             out.loc[g.index] = ets_series(history.get(key, np.array([])), HORIZON)[steps - 1]
         return out.to_numpy()
+
+
+class LightGBM:
+    """Global model. Stockout rows are censored demand, so they are dropped by default."""
+
+    def __init__(self, quantile: float | None = None, drop_censored: bool = True) -> None:
+        self.quantile, self.drop_censored = quantile, drop_censored
+
+    def predict(self, train: pd.DataFrame, test: pd.DataFrame) -> np.ndarray:
+        if self.drop_censored:
+            train = train[train["stockout"] == 0]
+        params: dict = {"n_estimators": 300, "learning_rate": 0.05, "num_leaves": 63,
+                        "random_state": 42, "verbose": -1}
+        if self.quantile is None:
+            params.update(objective="tweedie")
+        else:
+            params.update(objective="quantile", alpha=self.quantile)
+        cols = feature_columns(train)
+        model = lgb.LGBMRegressor(**params).fit(train[cols], train["sales"])
+        return np.clip(model.predict(test[cols]), 0, None)
