@@ -64,3 +64,34 @@ class LightGBM:
         cols = feature_columns(train)
         model = lgb.LGBMRegressor(**params).fit(train[cols], train["sales"])
         return np.clip(model.predict(test[cols]), 0, None)
+
+
+class ChronosAdapter:
+    """Uses Chronos if installed; otherwise a CLEARLY LABELLED STUB (seasonal-naive).
+
+    Enable: pip install chronos-forecasting torch
+    """
+
+    def __init__(self, model_id: str = "amazon/chronos-t5-small") -> None:
+        try:
+            import torch
+            from chronos import ChronosPipeline
+            self.pipe = ChronosPipeline.from_pretrained(model_id)
+            self.torch, self.is_stub = torch, False
+        except (ImportError, OSError):
+            self.is_stub = True
+
+    def predict(self, train: pd.DataFrame, test: pd.DataFrame) -> np.ndarray:
+        if self.is_stub:
+            return SeasonalNaive().predict(train, test)
+        history = {k: g["sales"].to_numpy(float) for k, g in train.groupby(KEYS)}
+        out = pd.Series(0.0, index=test.index)
+        start = train["date"].max()
+        for key, g in test.groupby(KEYS):
+            if key not in history:
+                continue
+            context = self.torch.tensor(history[key][-365:], dtype=self.torch.float32)
+            samples = self.pipe.predict(context, prediction_length=HORIZON)[0].numpy()
+            steps = (g["date"] - start).dt.days.to_numpy()
+            out.loc[g.index] = np.median(samples, axis=0)[steps - 1]
+        return out.to_numpy()
