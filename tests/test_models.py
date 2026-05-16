@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 
+from src.inventory.policy import reorder_point, safety_stock
 from src.models.reconcile import mint, summing_matrix
 from src.models.uncertainty import conformal_radius, interval
 
@@ -19,3 +20,8 @@ def test_reconciliation_coherent() -> None:
     rng = np.random.default_rng(0)
     out = mint(S, rng.random((len(S), 4)), rng.normal(size=(len(S), 50)))
     assert np.allclose(out, S @ out[-3:])
+
+
+def test_inventory_formulas() -> None:
+    assert np.isclose(safety_stock(10, 2, 4, 0, 0.95), 1.6448536 * 4)
+    assert np.isclose(reorder_point(10, 2, 4, 0, 0.5), 40)
