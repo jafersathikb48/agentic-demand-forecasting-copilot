@@ -1,0 +1,74 @@
+{
+  "rows": 244520,
+  "stores": 5,
+  "products": 50,
+  "chronos_is_stub": true,
+  "leaderboard": {
+    "lgbm_keep_censored": {
+      "wape": 0.3567,
+      "rmse": 5.1904,
+      "bias": -0.0287,
+      "mase": 0.6463
+    },
+    "lightgbm": {
+      "wape": 0.3573,
+      "rmse": 5.1817,
+      "bias": -0.0191,
+      "mase": 0.6476
+    },
+    "ets": {
+      "wape": 0.3918,
+      "rmse": 5.7436,
+      "bias": 0.0065,
+      "mase": 0.7033
+    },
+    "seasonal_naive": {
+      "wape": 0.4183,
+      "rmse": 6.1419,
+      "bias": -0.0145,
+      "mase": 0.7521
+    }
+  },
+  "pinball_q10": 0.6776164764313664,
+  "pinball_q90": 0.9338842315993412,
+  "conformal_90_coverage": 0.8675032832336204,
+  "coverage_by_category": {
+    "C0": 0.8486,
+    "C1": 0.866,
+    "C2": 0.8715,
+    "C3": 0.8958,
+    "C4": 0.853,
+    "C5": 0.8886,
+    "C6": 0.868,
+    "C7": 0.8516
+  },
+  "cold_start_wape": 0.3455504277713349,
+  "reconciliation": {
+    "base_total_wape": 0.2041985959031744,
+    "base_region_store_wape": 0.21613503706188958,
+    "base_bottom_wape": 0.35302719689980205,
+    "bottom_up_total_wape": 0.05301508279007236,
+    "bottom_up_region_store_wape": 0.0714930726253227,
+    "bottom_up_bottom_wape": 0.35302719689980205,
+    "mint_total_wape": 0.09842926206586185,
+    "mint_region_store_wape": 0.11012460584077131,
+    "mint_bottom_wape": 0.3735314601938032
+  },
+  "promo_uplift": {
+    "uplift_pct": 46.19724533604883,
+    "ci_low_pct": 45.077714339238725,
+    "ci_high_pct": 47.32541549331529
+  },
+  "inventory": {
+    "lightgbm": {
+      "stockout_rate": 0.0051,
+      "holding_cost": 19634.2847,
+      "fill_rate": 0.9961
+    },
+    "seasonal_naive": {
+      "stockout_rate": 0.0079,
+      "holding_cost": 20038.5636,
+      "fill_rate": 0.9922
+    }
+  }
+}
