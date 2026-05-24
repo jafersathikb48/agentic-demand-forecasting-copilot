@@ -5,4 +5,8 @@ scikit-learn==1.6.1
 lightgbm==4.6.0
 statsmodels==0.15.0
 mlflow==3.18.0
+fastapi==0.141.1
+uvicorn==0.54.0
+pydantic==2.14.4
+python-dotenv==1.2.4
 anthropic==2.16.0
