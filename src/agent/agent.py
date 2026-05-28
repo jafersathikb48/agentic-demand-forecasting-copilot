@@ -50,10 +50,18 @@ def render(tool: str, r: dict[str, Any]) -> str:
     return f"Reorders for {r['store']}: {items}."
 
 
+def call_tool(box: Toolbox, name: str, args: dict[str, Any]) -> dict[str, Any]:
+    """Run one of the registered tools; any other attribute name is rejected."""
+    if name not in TOOL_NAMES:
+        raise ValueError(f"unknown tool: {name}")
+    clean = {k: str(v) if k in ID_ARGS else v for k, v in args.items()}
+    return getattr(box, name)(**clean)
+
+
 def ask_mock(question: str, box: Toolbox) -> dict[str, Any]:
     tool, args = route(question)
     try:
-        result = getattr(box, tool)(**args)
+        result = call_tool(box, tool, args)
     except ValueError as err:
         return {"answer": str(err), "tool": tool, "outputs": []}
     return {"answer": render(tool, result), "tool": tool, "outputs": [result]}
@@ -74,6 +82,8 @@ SCHEMAS = [
                                 "service": "number"}, ["store", "product"]),
     _schema("recommend_reorders", {"store": "string"}, ["store"]),
 ]
+TOOL_NAMES = frozenset(schema["name"] for schema in SCHEMAS)
+ID_ARGS = frozenset({"store", "product", "segment"})
 
 
 def ask_anthropic(question: str, box: Toolbox) -> dict[str, Any]:
@@ -98,7 +108,7 @@ def ask_anthropic(question: str, box: Toolbox) -> dict[str, Any]:
             if block.type != "tool_use":
                 continue
             try:
-                out = getattr(box, block.name)(**block.input)
+                out = call_tool(box, block.name, block.input)
                 outputs.append(out)
             except (ValueError, TypeError) as err:
                 out = {"error": str(err)}
