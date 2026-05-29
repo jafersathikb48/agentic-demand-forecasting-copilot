@@ -22,6 +22,7 @@ class Toolbox:
                    pd.read_parquet("reports/forecast.parquet"))
 
     def _series(self, df: pd.DataFrame, store: str, product: str) -> pd.DataFrame:
+        store, product = str(store).upper(), str(product).upper()
         out = df[(df["store"] == store) & (df["product"] == product)].sort_values("date")
         if out.empty:
             raise ValueError(f"unknown store/product: {store}/{product}")
@@ -34,7 +35,7 @@ class Toolbox:
 
     def get_forecast(self, store: str, product: str, horizon: int = 7) -> dict[str, Any]:
         f = self._series(self.forecast, store, product).head(max(1, min(int(horizon), 28)))
-        return {"store": store, "product": product, "days": len(f),
+        return {"store": store.upper(), "product": product.upper(), "days": len(f),
                 "total_units": round(float(f["forecast"].sum()), 1),
                 "daily_mean": round(float(f["forecast"].mean()), 1),
                 "daily_lower_mean": round(float(f["lower"].mean()), 1),
@@ -42,7 +43,9 @@ class Toolbox:
 
     def compare_models(self, segment: str = "all") -> dict[str, Any]:
         b = self.backtest[self.backtest["stockout"] == 0]
-        if segment != "all":
+        segment = str(segment)
+        if segment.lower() != "all":
+            segment = segment.upper()
             col = {"S": "store", "C": "category", "R": "region"}.get(segment[:1])
             b = b[b[col] == segment] if col else b.iloc[:0]
         if b.empty:
@@ -57,7 +60,8 @@ class Toolbox:
         f = self._series(self.forecast, store, product).head(7)
         h = self._series(self.history, store, product).tail(28)
         recent, ahead = float(h["sales"].mean()), float(f["forecast"].mean())
-        return {"store": store, "product": product, "days_ahead": len(f), "days_recent": len(h),
+        return {"store": store.upper(), "product": product.upper(),
+                "days_ahead": len(f), "days_recent": len(h),
                 "forecast_daily_mean": round(ahead, 1), "recent_daily_mean": round(recent, 1),
                 "change_pct": round((ahead / max(recent, 1e-9) - 1) * 100, 1),
                 "price_next": round(float(f["price"].mean()), 2),
@@ -67,16 +71,21 @@ class Toolbox:
 
     def simulate_policy(self, store: str, product: str, lead: float = 7, lead_std: float = 2,
                         service: float = 0.95) -> dict[str, Any]:
+        if lead <= 0 or lead_std < 0 or not 0 < service < 1:
+            raise ValueError("lead must be > 0, lead_std >= 0 and service between 0 and 1")
         b = self._series(self.backtest, store, product).tail(182)
         res = simulate(b["sales"].to_numpy(float), b["lightgbm"].to_numpy(float),
                        self._error_std(store, product), lead, lead_std, service, runs=50)
-        return {"store": store, "product": product, "lead_days": lead,
+        return {"store": store.upper(), "product": product.upper(), "lead_days": lead,
                 "service_level": service, "days_simulated": len(b),
                 "stockout_rate_pct": round(res["stockout_rate"] * 100, 2),
                 "fill_rate_pct": round(res["fill_rate"] * 100, 2),
                 "holding_cost": round(res["holding_cost"], 1)}
 
     def recommend_reorders(self, store: str, top: int = 5, lead: float = 7) -> dict[str, Any]:
+        store = str(store).upper()
+        if lead <= 0:
+            raise ValueError("lead must be > 0")
         f = self.forecast[self.forecast["store"] == store]
         if f.empty:
             raise ValueError(f"unknown store: {store}")
