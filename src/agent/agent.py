@@ -1,11 +1,17 @@
 """Providers: a deterministic offline mock and an Anthropic tool-calling adapter."""
 import json
+import logging
 import os
 import re
 from typing import Any
 
 from src.agent.guardrails import ungrounded_numbers
 from src.agent.tools import Toolbox
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_MODEL = "claude-sonnet-5-5"
+MAX_TOOL_ROUNDS = 5
 
 
 def route(question: str) -> tuple[str, dict[str, Any]]:
@@ -94,10 +100,14 @@ def ask_anthropic(question: str, box: Toolbox) -> dict[str, Any]:
     outputs: list[dict] = []
     system = ("Answer using the tools only. State only numbers exactly as tools return them. "
               "Store ids look like S00, product ids like P000.")
-    for _ in range(5):
-        reply = client.messages.create(
-            model=os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5"), max_tokens=1024,
-            system=system, tools=SCHEMAS, messages=messages)
+    for _ in range(MAX_TOOL_ROUNDS):
+        try:
+            reply = client.messages.create(
+                model=os.getenv("ANTHROPIC_MODEL") or DEFAULT_MODEL, max_tokens=1024,
+                system=system, tools=SCHEMAS, messages=messages)
+        except anthropic.APIError as err:
+            logger.warning("Anthropic request failed, using the offline answer: %s", err)
+            break
         if reply.stop_reason != "tool_use":
             text = "".join(b.text for b in reply.content if b.type == "text")
             if not outputs or ungrounded_numbers(text, outputs):
