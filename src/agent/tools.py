@@ -4,6 +4,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from src.config import HORIZON
 from src.evaluation.metrics import bias, wape
 from src.inventory.policy import order_quantity, reorder_point, safety_stock, simulate
 
@@ -31,10 +32,11 @@ class Toolbox:
     def _error_std(self, store: str, product: str) -> float:
         b = self._series(self.backtest, store, product)
         b = b[b["stockout"] == 0]
-        return float((b["sales"] - b["lightgbm"]).std())
+        std = float((b["sales"] - b["lightgbm"]).std())
+        return 0.0 if np.isnan(std) else std  # a single observation has no spread
 
     def get_forecast(self, store: str, product: str, horizon: int = 7) -> dict[str, Any]:
-        f = self._series(self.forecast, store, product).head(max(1, min(int(horizon), 28)))
+        f = self._series(self.forecast, store, product).head(max(1, min(int(horizon), HORIZON)))
         return {"store": store.upper(), "product": product.upper(), "days": len(f),
                 "total_units": round(float(f["forecast"].sum()), 1),
                 "daily_mean": round(float(f["forecast"].mean()), 1),
