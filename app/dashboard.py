@@ -12,8 +12,12 @@ from src.agent.tools import Toolbox  # noqa: E402
 
 load_dotenv()
 st.set_page_config(page_title="Demand Forecasting Copilot", layout="wide")
-box = st.cache_resource(Toolbox.load)()
-results = json.loads(Path("reports/results.json").read_text())
+try:
+    box = st.cache_resource(Toolbox.load)()
+    results = json.loads(Path("reports/results.json").read_text())
+except FileNotFoundError:
+    st.error("Data files are missing. Run `make pipeline` first.")
+    st.stop()
 st.title("Demand Forecasting Copilot")
 tabs = st.tabs(["Forecasts", "Leaderboard", "Hierarchy", "Inventory", "Chat"])
 store = st.sidebar.selectbox("Store", sorted(box.forecast["store"].unique()))
