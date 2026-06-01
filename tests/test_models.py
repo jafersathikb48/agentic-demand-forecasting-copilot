@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from src.inventory.policy import reorder_point, safety_stock
+from src.inventory.policy import reorder_point, safety_stock, simulate
 from src.models.reconcile import mint, summing_matrix
 from src.models.uncertainty import conformal_radius, interval
 
@@ -25,3 +25,16 @@ def test_reconciliation_coherent() -> None:
 def test_inventory_formulas() -> None:
     assert np.isclose(safety_stock(10, 2, 4, 0, 0.95), 1.6448536 * 4)
     assert np.isclose(reorder_point(10, 2, 4, 0, 0.5), 40)
+
+
+def test_summing_matrix_shape() -> None:
+    bottom = pd.DataFrame({"region": ["a", "a", "b"], "store": ["s1", "s2", "s3"]})
+    S = summing_matrix(bottom)
+    assert S.shape == (9, 3)  # total + 2 regions + 3 stores + 3 bottom series
+    assert S[0].tolist() == [1, 1, 1]
+
+
+def test_simulation_rates_are_bounded() -> None:
+    res = simulate(np.full(60, 5.0), np.full(60, 5.0), 1.0, runs=3)
+    assert 0 <= res["fill_rate"] <= 1
+    assert 0 <= res["stockout_rate"] <= 1
