@@ -4,7 +4,7 @@
 
 **Forecast retail demand with uncertainty, turn forecasts into inventory decisions, and ask questions through a tool-calling agent, end to end on a synthetic retail dataset.**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE) ![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white) ![LightGBM](https://img.shields.io/badge/LightGBM-forecasting-2E8B57?style=flat-square) ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white) ![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)
+[![CI](https://img.shields.io/github/actions/workflow/status/jafersathikb48/agentic-demand-forecasting-copilot/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/jafersathikb48/agentic-demand-forecasting-copilot/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE) ![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white) ![LightGBM](https://img.shields.io/badge/LightGBM-forecasting-2E8B57?style=flat-square) ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white) ![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=flat-square&logo=streamlit&logoColor=white)
 
 [Overview](#overview) · [Features](#features) · [Results](#results) · [Architecture](#architecture) · [Getting Started](#getting-started) · [Limitations](#limitations)
 
@@ -195,7 +195,7 @@ Run `make pipeline` on the host first, then `docker compose up --build`. The API
 - Price and promotions are assumed known in backtests.
 - The guardrail checks that numbers exist in tool outputs, not that they are used correctly.
 - The figures above come from an earlier pipeline run recorded in `reports/results.json` and have not been regenerated since the latest code changes.
-- The Streamlit dashboard, FastAPI service, Docker setup, CI workflow and real LLM adapter have not been tested.
+- The Streamlit dashboard, FastAPI service, Docker setup and real LLM adapter have not been tested.
 
 ## License
 
