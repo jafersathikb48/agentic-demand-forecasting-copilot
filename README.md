@@ -111,6 +111,8 @@ flowchart LR
   I --> T
 ```
 
+### Project Structure
+
 ```text
 src/
   config.py            horizon, fold count and seed
