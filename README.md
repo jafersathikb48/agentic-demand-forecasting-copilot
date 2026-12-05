@@ -34,21 +34,11 @@ A tool-calling agent sits on top. It answers questions such as *"What if lead ti
 | **Interfaces** | FastAPI (`POST /ask`, `GET /health`) and a Streamlit dashboard. |
 | **Tracking** | Pipeline results are logged to a local MLflow SQLite store. |
 
-<!--
-SCREENSHOTS: add your own images to docs/images/, then remove the comment markers
-around this block. The dashboard has five tabs (Forecasts, Leaderboard, Hierarchy,
-Inventory, Chat); capture it after running `make pipeline` and `make dashboard`.
-
 ## Screenshots
 
-| Forecasts with intervals | Model leaderboard |
+| Forecasts with intervals | Agent chat |
 |---|---|
-| <img src="docs/images/dashboard-forecasts.png" alt="Streamlit Forecasts tab showing a 28-day forecast with prediction intervals"> | <img src="docs/images/dashboard-leaderboard.png" alt="Streamlit Leaderboard tab comparing forecasting models"> |
-
-| Inventory simulation | Agent chat |
-|---|---|
-| <img src="docs/images/dashboard-inventory.png" alt="Streamlit Inventory tab"> | <img src="docs/images/dashboard-chat.png" alt="Streamlit Chat tab answering a what-if question"> |
--->
+| <img src="docs/images/dashboard-forecasts.png" alt="Streamlit Forecasts tab showing a 28-day forecast with prediction intervals"> | <img src="docs/images/dashboard-chat.png" alt="Streamlit Chat tab showing a forecast answer and tool outputs"> |
 
 ## Tech Stack
 
@@ -199,7 +189,7 @@ Run `make pipeline` on the host first, then `docker compose up --build`. The API
 - Price and promotions are assumed known in backtests.
 - The guardrail checks that numbers exist in tool outputs, not that they are used correctly.
 - The figures above come from an earlier pipeline run recorded in `reports/results.json` and have not been regenerated since the latest code changes.
-- The Streamlit dashboard, FastAPI service, Docker setup and real LLM adapter have not been tested.
+- The dashboard's Forecasts and Chat tabs have been checked with the offline router. Its other tabs, the FastAPI service, Docker setup and real LLM adapter have not been tested.
 
 ## License
 
