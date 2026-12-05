@@ -141,6 +141,8 @@ docs/                  data dictionary
 ### Installation
 
 ```bash
+git clone https://github.com/jafersathikb48/agentic-demand-forecasting-copilot.git
+cd agentic-demand-forecasting-copilot
 python -m venv .venv
 # Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
 make setup          # pip install -r requirements-dev.txt
