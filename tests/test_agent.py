@@ -1,45 +1,50 @@
 import pandas as pd
 import pytest
+from conftest import load_sample, make_toolbox
 
 from src.agent.agent import ask_mock, call_tool, route
 from src.agent.guardrails import ungrounded_numbers
 from src.agent.tools import Toolbox
-from src.data.generate_synthetic import generate
 
 
 @pytest.fixture(scope="module")
 def box() -> Toolbox:
-    hist = generate(1, 2, 300)
-    back = hist.assign(seasonal_naive=hist["sales"] + 1, ets=hist["sales"] + 2,
-                       lightgbm=hist["sales"] * 1.1)
-    fc = hist[hist["date"] > hist["date"].max() - pd.Timedelta(days=28)]
-    fc = fc.assign(forecast=5.0, lower=2.0, upper=9.0)
-    return Toolbox(hist, back, fc)
+    return make_toolbox(load_sample())
 
 
 @pytest.mark.parametrize("question,tool", [
-    ("Why is the forecast for P001 at S00 high next week?", "explain_forecast"),
-    ("What if lead time doubles for P001 at S00?", "simulate_policy"),
-    ("What should I reorder at S00?", "recommend_reorders"),
+    ("Why is the forecast for FOODS_3_090 at CA_1 high next week?", "explain_forecast"),
+    ("What if lead time doubles for FOODS_3_090 at CA_1?", "simulate_policy"),
+    ("What should I reorder at TX_1?", "recommend_reorders"),
     ("Compare models", "compare_models"),
-    ("Forecast P001 at S00", "get_forecast"),
+    ("Compare models for HOBBIES", "compare_models"),
+    ("Which model is most accurate in TX?", "compare_models"),
+    ("Forecast HOUSEHOLD_1_110 at TX_1", "get_forecast"),
 ])
 def test_routing_and_grounding(box: Toolbox, question: str, tool: str) -> None:
     assert route(question)[0] == tool
     reply = ask_mock(question, box)
-    assert reply["outputs"]
+    assert reply["outputs"], reply["answer"]
     assert ungrounded_numbers(reply["answer"], reply["outputs"]) == []
 
 
-@pytest.mark.parametrize("question,tool", [
-    ("Show the forecast near the border for P001", "get_forecast"),
-    ("Forecast P002 at S00 for the next week", "get_forecast"),
-    ("Which model is most accurate in C3?", "compare_models"),
-    ("Should I restock S00?", "recommend_reorders"),
-    ("Simulate P001 at S00", "simulate_policy"),
+@pytest.mark.parametrize("question,tool,args", [
+    ("Show the forecast near the border for FOODS_3_090", "get_forecast",
+     {"store": "CA_1", "product": "FOODS_3_090", "horizon": 7}),
+    ("Which model is most accurate in FOODS?", "compare_models", {"segment": "FOODS"}),
+    ("Compare models at CA_1 for HOBBIES_1_348", "compare_models", {"segment": "CA_1"}),
+    ("Should I restock TX_1?", "recommend_reorders", {"store": "TX_1"}),
+    ("Simulate HOBBIES_1_348 at TX_1", "simulate_policy",
+     {"store": "TX_1", "product": "HOBBIES_1_348", "lead": 7}),
 ])
-def test_routing_matches_whole_words(question: str, tool: str) -> None:
-    assert route(question)[0] == tool
+def test_routing_matches_whole_words(question: str, tool: str, args: dict) -> None:
+    assert route(question) == (tool, args)
+
+
+def test_questions_without_ids_use_the_data(box: Toolbox) -> None:
+    assert box.default_series() == ("CA_1", "FOODS_3_090")
+    reply = ask_mock("What is the forecast for next week?", box)
+    assert reply["outputs"][0]["store"] == "CA_1"
 
 
 def test_guardrail_catches_invented_number() -> None:
@@ -48,7 +53,8 @@ def test_guardrail_catches_invented_number() -> None:
 
 def test_guardrail_accepts_grounded_text() -> None:
     outputs = [{"units": 1250, "bias": 3.5}]
-    assert ungrounded_numbers("P001 at S00 sold 1,250 units on 2026-01-05", outputs) == []
+    text = "FOODS_3_090 at CA_1 sold 1,250 units on 2016-01-05"
+    assert ungrounded_numbers(text, outputs) == []
     assert ungrounded_numbers("Bias was -3.5", outputs) == []
 
 
@@ -59,17 +65,24 @@ def test_unknown_tool_is_rejected(box: Toolbox) -> None:
 
 
 def test_ids_are_case_insensitive(box: Toolbox) -> None:
-    out = call_tool(box, "get_forecast", {"store": "s00", "product": "p001"})
-    assert (out["store"], out["product"]) == ("S00", "P001")
+    out = call_tool(box, "get_forecast", {"store": "ca_1", "product": "foods_3_090"})
+    assert (out["store"], out["product"]) == ("CA_1", "FOODS_3_090")
+
+
+def test_unknown_ids_are_rejected(box: Toolbox) -> None:
+    reply = ask_mock("Forecast FOODS_9_999 at CA_1", box)
+    assert reply["outputs"] == [] and "unknown" in reply["answer"]
+    with pytest.raises(ValueError):
+        box.compare_models("WI")
 
 
 def test_simulation_rejects_invalid_inputs(box: Toolbox) -> None:
     with pytest.raises(ValueError):
-        box.simulate_policy("S00", "P001", lead=0)
+        box.simulate_policy("CA_1", "FOODS_3_090", lead=0)
     with pytest.raises(ValueError):
-        box.simulate_policy("S00", "P001", service=1.0)
+        box.simulate_policy("CA_1", "FOODS_3_090", service=1.0)
     with pytest.raises(ValueError):
-        box.recommend_reorders("S99")
+        box.recommend_reorders("WI_9")
 
 
 def test_guardrail_ignores_booleans() -> None:
@@ -78,10 +91,17 @@ def test_guardrail_ignores_booleans() -> None:
 
 def test_explain_without_recent_sales(box: Toolbox) -> None:
     hist = box.history.copy()
-    hist.loc[hist["product"] == "P001", "sales"] = 0
+    hist.loc[hist["product"] == "HOBBIES_1_348", "sales"] = 0
     quiet = Toolbox(hist, box.backtest, box.forecast)
-    out = quiet.explain_forecast("S00", "P001")
+    out = quiet.explain_forecast("CA_1", "HOBBIES_1_348")
     assert out["change_pct"] is None
-    reply = ask_mock("Why is the forecast for P001 at S00 high?", quiet)
+    reply = ask_mock("Why is the forecast for HOBBIES_1_348 at CA_1 high?", quiet)
     assert "no recent sales" in reply["answer"]
     assert ungrounded_numbers(reply["answer"], reply["outputs"]) == []
+
+
+def test_explain_reports_real_calendar_inputs(box: Toolbox) -> None:
+    out = box.explain_forecast("CA_1", "FOODS_3_090")
+    assert {"discount_days_recent", "discount_days_ahead", "event_days_ahead"} <= set(out)
+    assert out["days_recent"] == 28 and isinstance(out["price_next"], float)
+    assert pd.notna(out["recent_daily_mean"])

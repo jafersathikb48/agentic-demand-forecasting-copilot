@@ -1,7 +1,6 @@
 import numpy as np
 import pandas as pd
 
-from src.data.generate_synthetic import generate
 from src.inventory.policy import reorder_point, safety_stock, simulate
 from src.models.forecasters import ETS
 from src.models.reconcile import mint, summing_matrix
@@ -42,8 +41,8 @@ def test_simulation_rates_are_bounded() -> None:
     assert 0 <= res["stockout_rate"] <= 1
 
 
-def test_ets_forecasts_beyond_default_horizon() -> None:
-    df = generate(1, 1, 200)
+def test_ets_forecasts_beyond_default_horizon(sample: pd.DataFrame) -> None:
+    df = sample[(sample["store"] == "CA_1") & (sample["product"] == "FOODS_3_090")]
     cutoff = df["date"].max() - pd.Timedelta(days=40)
     train, test = df[df["date"] <= cutoff], df[df["date"] > cutoff]
     pred = ETS().predict(train, test)

@@ -31,10 +31,8 @@ with tabs[1]:
     st.metric("90% interval empirical coverage", f"{results['conformal_90_coverage']:.1%}")
 with tabs[2]:
     level = st.selectbox("Level", ["region", "store", "category"])
-    lookup = box.history[["store", "region"]].drop_duplicates()
-    data = box.forecast.merge(lookup, on="store")
-    st.line_chart(data.pivot_table(index="date", columns=level, values="forecast",
-                                   aggfunc="sum"))
+    st.line_chart(box.forecast.pivot_table(index="date", columns=level, values="forecast",
+                                           aggfunc="sum"))
 with tabs[3]:
     st.dataframe(pd.DataFrame(box.recommend_reorders(store, top=20)["items"]))
 with tabs[4]:

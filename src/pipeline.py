@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.causal.uplift import promo_uplift
+from src.causal.uplift import discount_uplift
 from src.config import N_FOLDS
 from src.evaluation.backtest import rolling_folds
 from src.evaluation.metrics import bias, pinball, rmse, wape
@@ -33,14 +33,13 @@ def backtest(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, bool]:
     chronos = ChronosAdapter()
     models: dict[str, Forecaster] = {
         "seasonal_naive": SeasonalNaive(), "ets": ETS(), "lightgbm": LightGBM(),
-        "lgbm_keep_censored": LightGBM(drop_censored=False),
         "q10": LightGBM(0.1), "q90": LightGBM(0.9)}
     if not chronos.is_stub:
         models["chronos"] = chronos
     out, rows = [], []
     for fold, (train, test) in enumerate(rolling_folds(df, N_FOLDS)):
         print("fold", fold + 1, "/", N_FOLDS, flush=True)
-        res = test[["date", "region", "store", "category", "product", "sales", "stockout"]].copy()
+        res = test[["date", "region", "store", "category", "product", "sales"]].copy()
         res["fold"] = fold
         first = train.groupby(KEYS)["date"].min()
         age = (train["date"].max() - first).dt.days
@@ -48,14 +47,13 @@ def backtest(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, bool]:
         res["cold"] = ~(age.reindex(idx).to_numpy() >= 90)
         for name, model in models.items():
             res[name] = model.predict(train, test)
-        clean = res[res["stockout"] == 0]
         for name in models:
             if name.startswith("q"):
                 continue
-            rows.append({"model": name, "fold": fold, "wape": wape(clean["sales"], clean[name]),
-                         "rmse": rmse(clean["sales"], clean[name]),
-                         "bias": bias(clean["sales"], clean[name]),
-                         "mase": mase_mean(train, clean, name)})
+            rows.append({"model": name, "fold": fold, "wape": wape(res["sales"], res[name]),
+                         "rmse": rmse(res["sales"], res[name]),
+                         "bias": bias(res["sales"], res[name]),
+                         "mase": mase_mean(train, res, name)})
         out.append(res)
     return pd.concat(out), pd.DataFrame(rows), chronos.is_stub
 
@@ -91,13 +89,12 @@ def main() -> None:
     board = metrics.drop(columns="fold").groupby("model").mean().sort_values("wape")
 
     last = preds["fold"] == N_FOLDS - 1
-    calib = preds[~last & (preds["stockout"] == 0)]
+    calib = preds[~last]
     radius = conformal_radius(calib["sales"].to_numpy(), calib["lightgbm"].to_numpy())
     preds["lower"], preds["upper"] = interval(preds["lightgbm"].to_numpy(), radius)
-    hold = preds[last & (preds["stockout"] == 0)]
+    hold = preds[last]
     covered = hold["sales"].between(hold["lower"], hold["upper"])
-    clean = preds[preds["stockout"] == 0]
-    cold = clean[clean["cold"]]
+    cold = preds[preds["cold"]]
 
     sims = []
     for _, g in preds.groupby(KEYS):
@@ -115,13 +112,15 @@ def main() -> None:
         "rows": len(df), "stores": df["store"].nunique(), "products": df["product"].nunique(),
         "chronos_is_stub": stub,
         "leaderboard": board.round(4).to_dict("index"),
-        "pinball_q10": pinball(clean["sales"], clean["q10"], 0.1),
-        "pinball_q90": pinball(clean["sales"], clean["q90"], 0.9),
+        "date_range": [str(df["date"].min().date()), str(df["date"].max().date())],
+        "pinball_q10": pinball(preds["sales"], preds["q10"], 0.1),
+        "pinball_q90": pinball(preds["sales"], preds["q90"], 0.9),
         "conformal_90_coverage": float(covered.mean()),
         "coverage_by_category": covered.groupby(hold["category"]).mean().round(4).to_dict(),
+        "cold_start_rows": int(len(cold)),
         "cold_start_wape": wape(cold["sales"], cold["lightgbm"]) if len(cold) else None,
         "reconciliation": reconciliation(df, preds),
-        "promo_uplift": promo_uplift(df),
+        "discount_uplift": discount_uplift(df),
         "inventory": inventory.round(4).to_dict("index"),
     }
     (reports / "results.json").write_text(json.dumps(summary, indent=2))

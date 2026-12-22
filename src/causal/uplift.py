@@ -1,19 +1,21 @@
-"""Promotion uplift by double ML (partially linear model on log sales).
+"""Price-reduction uplift by double ML (partially linear model on log sales).
 
-Caveats: assumes no unobserved confounders. Price is excluded from controls because the
-discount is part of the promotion, so this is the total promo effect.
+The treatment is the `discount` flag: the price is at least 5% below the item's recent
+regular price. Caveats: assumes no unobserved confounders, and price is excluded from the
+controls because it defines the treatment.
 """
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import cross_val_predict
 
+from src.config import SEED
 
-def promo_uplift(df: pd.DataFrame) -> dict[str, float]:
-    d = df[df["stockout"] == 0]
-    X = d[["store_code", "product_code", "dow", "month", "holiday"]]
-    y, t = np.log1p(d["sales"].to_numpy(float)), d["promo"].to_numpy(float)
-    model = lgb.LGBMRegressor(n_estimators=150, verbose=-1, random_state=42)
+
+def discount_uplift(df: pd.DataFrame) -> dict[str, float]:
+    X = df[["store_code", "product_code", "dow", "month", "event", "snap"]]
+    y, t = np.log1p(df["sales"].to_numpy(float)), df["discount"].to_numpy(float)
+    model = lgb.LGBMRegressor(n_estimators=150, verbose=-1, random_state=SEED)
     ry = y - cross_val_predict(model, X, y, cv=3)
     rt = t - cross_val_predict(model, X, t, cv=3)
     theta = float(rt @ ry / (rt @ rt))

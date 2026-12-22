@@ -2,7 +2,7 @@
 setup:
 	pip install -r requirements-dev.txt
 data:
-	python -m src.data.generate_synthetic --stores 5 --products 50
+	python -m src.data.m5 --items-per-category 15 --days 1095
 pipeline: data
 	python -m src.pipeline
 	python -m src.forecast

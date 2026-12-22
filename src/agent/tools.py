@@ -22,6 +22,11 @@ class Toolbox:
                    pd.read_parquet("reports/predictions.parquet"),
                    pd.read_parquet("reports/forecast.parquet"))
 
+    def default_series(self) -> tuple[str, str]:
+        """The first store and product, used when a question names neither."""
+        first = self.forecast.sort_values(["store", "product"]).iloc[0]
+        return str(first["store"]), str(first["product"])
+
     def _series(self, df: pd.DataFrame, store: str, product: str) -> pd.DataFrame:
         store, product = str(store).upper(), str(product).upper()
         out = df[(df["store"] == store) & (df["product"] == product)].sort_values("date")
@@ -31,7 +36,6 @@ class Toolbox:
 
     def _error_std(self, store: str, product: str) -> float:
         b = self._series(self.backtest, store, product)
-        b = b[b["stockout"] == 0]
         std = float((b["sales"] - b["lightgbm"]).std())
         return 0.0 if np.isnan(std) else std  # a single observation has no spread
 
@@ -44,11 +48,12 @@ class Toolbox:
                 "daily_upper_mean": round(float(f["upper"].mean()), 1)}
 
     def compare_models(self, segment: str = "all") -> dict[str, Any]:
-        b = self.backtest[self.backtest["stockout"] == 0]
+        b = self.backtest
         segment = str(segment)
         if segment.lower() != "all":
             segment = segment.upper()
-            col = {"S": "store", "C": "category", "R": "region"}.get(segment[:1])
+            col = next((c for c in ("store", "category", "region")
+                        if segment in set(b[c])), None)
             b = b[b[col] == segment] if col else b.iloc[:0]
         if b.empty:
             raise ValueError(f"unknown segment: {segment}")
@@ -69,8 +74,9 @@ class Toolbox:
                 "change_pct": round((ahead / recent - 1) * 100, 1) if recent > 0 else None,
                 "price_next": round(float(f["price"].mean()), 2),
                 "price_recent": round(float(h["price"].mean()), 2),
-                "promo_days_recent": int(h["promo"].sum()),
-                "holiday_days_ahead": int(f["holiday"].sum())}
+                "discount_days_recent": int(h["discount"].sum()),
+                "discount_days_ahead": int(f["discount"].sum()),
+                "event_days_ahead": int(f["event"].sum())}
 
     def simulate_policy(self, store: str, product: str, lead: float = 7, lead_std: float = 2,
                         service: float = 0.95) -> dict[str, Any]:

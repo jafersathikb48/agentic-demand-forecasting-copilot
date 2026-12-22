@@ -20,19 +20,25 @@ def _has(q: str, *words: str) -> bool:
                for w in words)
 
 
-def route(question: str) -> tuple[str, dict[str, Any]]:
+STORE = re.compile(r"\b(?:ca|tx|wi)_\d+\b")
+PRODUCT = re.compile(r"\b(?:foods|hobbies|household)_\d+_\d{3}\b")
+SEGMENT = re.compile(r"\b(?:(?:ca|tx|wi)_\d+|ca|tx|wi|foods|hobbies|household)\b")
+
+
+def route(question: str, store: str = "CA_1",
+          product: str = "FOODS_3_090") -> tuple[str, dict[str, Any]]:
+    """Pick a tool and its arguments; store and product are used when the question names none."""
     q = question.lower()
-    store = re.search(r"\bs\d{2}\b", q)
-    product = re.search(r"\bp\d{3}\b", q)
-    s = store.group().upper() if store else "S00"
-    p = product.group().upper() if product else "P000"
+    found_store, found_product = STORE.search(q), PRODUCT.search(q)
+    s = found_store.group().upper() if found_store else store
+    p = found_product.group().upper() if found_product else product
     if "lead time" in q or "service level" in q or _has(q, "simulat*"):
         lead = 14 if _has(q, "doubl*") else 7
         return "simulate_policy", {"store": s, "product": p, "lead": lead}
     if _has(q, "reorder*", "order", "orders", "ordering", "replenish*", "restock*"):
         return "recommend_reorders", {"store": s}
     if _has(q, "model", "models", "compar*", "accura*", "wape"):
-        seg = re.search(r"\b[scr]\d{1,2}\b", q)
+        seg = SEGMENT.search(PRODUCT.sub(" ", q))
         return "compare_models", {"segment": seg.group().upper() if seg else "all"}
     if _has(q, "why", "explain*"):
         return "explain_forecast", {"store": s, "product": p}
@@ -48,8 +54,9 @@ def render(tool: str, r: dict[str, Any]) -> str:
         change = "no recent sales" if r["change_pct"] is None else f"{r['change_pct']}%"
         return (f"{r['product']} at {r['store']}: forecast daily mean {r['forecast_daily_mean']} "
                 f"vs recent {r['recent_daily_mean']} ({change}). Price "
-                f"{r['price_next']} vs {r['price_recent']}; recent promo days "
-                f"{r['promo_days_recent']}; holiday days ahead {r['holiday_days_ahead']}. "
+                f"{r['price_next']} vs {r['price_recent']}; price-reduction days recent "
+                f"{r['discount_days_recent']} and ahead {r['discount_days_ahead']}; "
+                f"calendar event days ahead {r['event_days_ahead']}. "
                 "These are associations, not causal effects.")
     if tool == "compare_models":
         scores = "; ".join(f"{m} WAPE {v['wape']}" for m, v in r["scores"].items())
@@ -72,7 +79,7 @@ def call_tool(box: Toolbox, name: str, args: dict[str, Any]) -> dict[str, Any]:
 
 
 def ask_mock(question: str, box: Toolbox) -> dict[str, Any]:
-    tool, args = route(question)
+    tool, args = route(question, *box.default_series())
     try:
         result = call_tool(box, tool, args)
     except (ValueError, TypeError) as err:
@@ -106,7 +113,8 @@ def ask_anthropic(question: str, box: Toolbox) -> dict[str, Any]:
     messages: list[Any] = [{"role": "user", "content": question}]
     outputs: list[dict] = []
     system = ("Answer using the tools only. State only numbers exactly as tools return them. "
-              "Store ids look like S00, product ids like P000.")
+              "Store ids look like CA_1, product ids like FOODS_3_090, categories like FOODS "
+              "and regions (states) like CA.")
     for _ in range(MAX_TOOL_ROUNDS):
         try:
             reply = client.messages.create(

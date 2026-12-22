@@ -13,6 +13,7 @@ venv/
 # Generated data and experiment tracking
 /data/
 *.parquet
+!tests/data/*.parquet
 mlruns/
 mlflow.db
 
