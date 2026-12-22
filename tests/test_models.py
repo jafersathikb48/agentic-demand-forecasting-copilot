@@ -1,7 +1,9 @@
 import numpy as np
 import pandas as pd
 
+from src.data.generate_synthetic import generate
 from src.inventory.policy import reorder_point, safety_stock, simulate
+from src.models.forecasters import ETS
 from src.models.reconcile import mint, summing_matrix
 from src.models.uncertainty import conformal_radius, interval
 
@@ -38,3 +40,11 @@ def test_simulation_rates_are_bounded() -> None:
     res = simulate(np.full(60, 5.0), np.full(60, 5.0), 1.0, runs=3)
     assert 0 <= res["fill_rate"] <= 1
     assert 0 <= res["stockout_rate"] <= 1
+
+
+def test_ets_forecasts_beyond_default_horizon() -> None:
+    df = generate(1, 1, 200)
+    cutoff = df["date"].max() - pd.Timedelta(days=40)
+    train, test = df[df["date"] <= cutoff], df[df["date"] > cutoff]
+    pred = ETS().predict(train, test)
+    assert len(pred) == 40 and np.isfinite(pred).all() and (pred >= 0).all()

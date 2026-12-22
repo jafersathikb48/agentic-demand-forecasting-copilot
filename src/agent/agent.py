@@ -14,21 +14,27 @@ DEFAULT_MODEL = "claude-sonnet-5-5"
 MAX_TOOL_ROUNDS = 5
 
 
+def _has(q: str, *words: str) -> bool:
+    """True if any word (or word prefix ending in *) appears as a whole word in q."""
+    return any(re.search(rf"\b{w[:-1]}\w*" if w.endswith("*") else rf"\b{w}\b", q)
+               for w in words)
+
+
 def route(question: str) -> tuple[str, dict[str, Any]]:
     q = question.lower()
     store = re.search(r"\bs\d{2}\b", q)
     product = re.search(r"\bp\d{3}\b", q)
     s = store.group().upper() if store else "S00"
     p = product.group().upper() if product else "P000"
-    if "lead time" in q or "simulate" in q or "service level" in q:
-        lead = 14 if "double" in q else 7
+    if "lead time" in q or "service level" in q or _has(q, "simulat*"):
+        lead = 14 if _has(q, "doubl*") else 7
         return "simulate_policy", {"store": s, "product": p, "lead": lead}
-    if "reorder" in q or "order" in q:
+    if _has(q, "reorder*", "order", "orders", "ordering", "replenish*", "restock*"):
         return "recommend_reorders", {"store": s}
-    if "model" in q or "compare" in q or "accura" in q:
+    if _has(q, "model", "models", "compar*", "accura*", "wape"):
         seg = re.search(r"\b[scr]\d{1,2}\b", q)
         return "compare_models", {"segment": seg.group().upper() if seg else "all"}
-    if "why" in q or "explain" in q:
+    if _has(q, "why", "explain*"):
         return "explain_forecast", {"store": s, "product": p}
     return "get_forecast", {"store": s, "product": p, "horizon": 7}
 
@@ -39,8 +45,9 @@ def render(tool: str, r: dict[str, Any]) -> str:
                 f"(daily mean {r['daily_mean']}, interval {r['daily_lower_mean']} to "
                 f"{r['daily_upper_mean']}).")
     if tool == "explain_forecast":
+        change = "no recent sales" if r["change_pct"] is None else f"{r['change_pct']}%"
         return (f"{r['product']} at {r['store']}: forecast daily mean {r['forecast_daily_mean']} "
-                f"vs recent {r['recent_daily_mean']} ({r['change_pct']}%). Price "
+                f"vs recent {r['recent_daily_mean']} ({change}). Price "
                 f"{r['price_next']} vs {r['price_recent']}; recent promo days "
                 f"{r['promo_days_recent']}; holiday days ahead {r['holiday_days_ahead']}. "
                 "These are associations, not causal effects.")
@@ -68,7 +75,7 @@ def ask_mock(question: str, box: Toolbox) -> dict[str, Any]:
     tool, args = route(question)
     try:
         result = call_tool(box, tool, args)
-    except ValueError as err:
+    except (ValueError, TypeError) as err:
         return {"answer": str(err), "tool": tool, "outputs": []}
     return {"answer": render(tool, result), "tool": tool, "outputs": [result]}
 
@@ -80,7 +87,7 @@ def _schema(name: str, props: dict[str, str], required: list[str]) -> dict[str, 
 
 
 SP = {"store": "string", "product": "string"}
-SCHEMAS = [
+SCHEMAS: list[Any] = [
     _schema("get_forecast", {**SP, "horizon": "integer"}, ["store", "product"]),
     _schema("compare_models", {"segment": "string"}, []),
     _schema("explain_forecast", SP, ["store", "product"]),
@@ -96,7 +103,7 @@ def ask_anthropic(question: str, box: Toolbox) -> dict[str, Any]:
     import anthropic
 
     client = anthropic.Anthropic()
-    messages: list[dict[str, Any]] = [{"role": "user", "content": question}]
+    messages: list[Any] = [{"role": "user", "content": question}]
     outputs: list[dict] = []
     system = ("Answer using the tools only. State only numbers exactly as tools return them. "
               "Store ids look like S00, product ids like P000.")
@@ -120,10 +127,11 @@ def ask_anthropic(question: str, box: Toolbox) -> dict[str, Any]:
             try:
                 out = call_tool(box, block.name, block.input)
                 outputs.append(out)
+                failed = False
             except (ValueError, TypeError) as err:
-                out = {"error": str(err)}
+                out, failed = {"error": str(err)}, True
             results.append({"type": "tool_result", "tool_use_id": block.id,
-                            "content": json.dumps(out)})
+                            "content": json.dumps(out), "is_error": failed})
         messages += [{"role": "assistant", "content": reply.content},
                      {"role": "user", "content": results}]
     return ask_mock(question, box)

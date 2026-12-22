@@ -11,7 +11,14 @@ from src.evaluation.backtest import rolling_folds
 from src.evaluation.metrics import bias, pinball, rmse, wape
 from src.features.build import KEYS, build_features
 from src.inventory.policy import simulate
-from src.models.forecasters import ETS, ChronosAdapter, LightGBM, SeasonalNaive, ets_series
+from src.models.forecasters import (
+    ETS,
+    ChronosAdapter,
+    Forecaster,
+    LightGBM,
+    SeasonalNaive,
+    ets_series,
+)
 from src.models.reconcile import bottom_up, mint, summing_matrix
 from src.models.uncertainty import conformal_radius, interval
 
@@ -24,9 +31,10 @@ def mase_mean(train: pd.DataFrame, preds: pd.DataFrame, col: str) -> float:
 
 def backtest(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, bool]:
     chronos = ChronosAdapter()
-    models = {"seasonal_naive": SeasonalNaive(), "ets": ETS(), "lightgbm": LightGBM(),
-              "lgbm_keep_censored": LightGBM(drop_censored=False),
-              "q10": LightGBM(0.1), "q90": LightGBM(0.9)}
+    models: dict[str, Forecaster] = {
+        "seasonal_naive": SeasonalNaive(), "ets": ETS(), "lightgbm": LightGBM(),
+        "lgbm_keep_censored": LightGBM(drop_censored=False),
+        "q10": LightGBM(0.1), "q90": LightGBM(0.9)}
     if not chronos.is_stub:
         models["chronos"] = chronos
     out, rows = [], []

@@ -31,6 +31,17 @@ def test_routing_and_grounding(box: Toolbox, question: str, tool: str) -> None:
     assert ungrounded_numbers(reply["answer"], reply["outputs"]) == []
 
 
+@pytest.mark.parametrize("question,tool", [
+    ("Show the forecast near the border for P001", "get_forecast"),
+    ("Forecast P002 at S00 for the next week", "get_forecast"),
+    ("Which model is most accurate in C3?", "compare_models"),
+    ("Should I restock S00?", "recommend_reorders"),
+    ("Simulate P001 at S00", "simulate_policy"),
+])
+def test_routing_matches_whole_words(question: str, tool: str) -> None:
+    assert route(question)[0] == tool
+
+
 def test_guardrail_catches_invented_number() -> None:
     assert ungrounded_numbers("Sales will be 999 units", [{"total": 10}]) == ["999"]
 
@@ -59,3 +70,18 @@ def test_simulation_rejects_invalid_inputs(box: Toolbox) -> None:
         box.simulate_policy("S00", "P001", service=1.0)
     with pytest.raises(ValueError):
         box.recommend_reorders("S99")
+
+
+def test_guardrail_ignores_booleans() -> None:
+    assert ungrounded_numbers("It is 1 unit", [{"stub": True}]) == ["1"]
+
+
+def test_explain_without_recent_sales(box: Toolbox) -> None:
+    hist = box.history.copy()
+    hist.loc[hist["product"] == "P001", "sales"] = 0
+    quiet = Toolbox(hist, box.backtest, box.forecast)
+    out = quiet.explain_forecast("S00", "P001")
+    assert out["change_pct"] is None
+    reply = ask_mock("Why is the forecast for P001 at S00 high?", quiet)
+    assert "no recent sales" in reply["answer"]
+    assert ungrounded_numbers(reply["answer"], reply["outputs"]) == []

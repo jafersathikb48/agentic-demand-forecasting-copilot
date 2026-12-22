@@ -12,7 +12,7 @@ def _collect(obj: Any, out: list[float]) -> None:
     elif isinstance(obj, list):
         for v in obj:
             _collect(v, out)
-    elif isinstance(obj, (int, float)):
+    elif isinstance(obj, (int, float)) and not isinstance(obj, bool):
         out.append(float(obj))
 
 

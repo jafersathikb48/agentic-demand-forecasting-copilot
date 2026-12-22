@@ -42,7 +42,8 @@ class ETS:
         start = train["date"].max()
         for key, g in test.groupby(KEYS):
             steps = (g["date"] - start).dt.days.to_numpy()
-            out.loc[g.index] = ets_series(history.get(key, np.array([])), HORIZON)[steps - 1]
+            path = ets_series(history.get(key, np.array([])), max(HORIZON, int(steps.max())))
+            out.loc[g.index] = path[steps - 1]
         return out.to_numpy()
 
 
@@ -91,7 +92,8 @@ class ChronosAdapter:
             if key not in history:
                 continue
             context = self.torch.tensor(history[key][-365:], dtype=self.torch.float32)
-            samples = self.pipe.predict(context, prediction_length=HORIZON)[0].numpy()
             steps = (g["date"] - start).dt.days.to_numpy()
+            length = max(HORIZON, int(steps.max()))
+            samples = self.pipe.predict(context, prediction_length=length)[0].numpy()
             out.loc[g.index] = np.median(samples, axis=0)[steps - 1]
         return out.to_numpy()

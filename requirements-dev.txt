@@ -1,6 +1,6 @@
 -r requirements.txt
 pytest==8.4.2
-ruff==0.17.6
-mypy
+ruff==0.17.8
+mypy==2.5.0
 matplotlib==3.10.0
 ipykernel==6.17.1

@@ -1,4 +1,4 @@
-.PHONY: setup data pipeline test lint api dashboard
+.PHONY: setup data pipeline test lint typecheck api dashboard
 setup:
 	pip install -r requirements-dev.txt
 data:
@@ -11,6 +11,8 @@ test:
 	python -m pytest -q
 lint:
 	ruff check src app tests
+typecheck:
+	mypy src app
 api:
 	uvicorn app.api:app --port 8000
 dashboard:

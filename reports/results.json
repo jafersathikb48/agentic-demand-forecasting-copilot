@@ -18,7 +18,7 @@
     },
     "ets": {
       "wape": 0.3918,
-      "rmse": 5.7436,
+      "rmse": 5.7435,
       "bias": 0.0065,
       "mase": 0.7033
     },
@@ -44,20 +44,20 @@
   },
   "cold_start_wape": 0.3455504277713349,
   "reconciliation": {
-    "base_total_wape": 0.2041985959031744,
-    "base_region_store_wape": 0.21613503706188958,
+    "base_total_wape": 0.20422405073544533,
+    "base_region_store_wape": 0.21612796140535218,
     "base_bottom_wape": 0.35302719689980205,
-    "bottom_up_total_wape": 0.05301508279007236,
-    "bottom_up_region_store_wape": 0.0714930726253227,
+    "bottom_up_total_wape": 0.05301508279007225,
+    "bottom_up_region_store_wape": 0.07149307262532272,
     "bottom_up_bottom_wape": 0.35302719689980205,
-    "mint_total_wape": 0.09842926206586185,
-    "mint_region_store_wape": 0.11012460584077131,
-    "mint_bottom_wape": 0.3735314601938032
+    "mint_total_wape": 0.09844289014917008,
+    "mint_region_store_wape": 0.11013504322238653,
+    "mint_bottom_wape": 0.3735345651918254
   },
   "promo_uplift": {
-    "uplift_pct": 46.19724533604883,
-    "ci_low_pct": 45.077714339238725,
-    "ci_high_pct": 47.32541549331529
+    "uplift_pct": 46.197245336048745,
+    "ci_low_pct": 45.07771433923866,
+    "ci_high_pct": 47.32541549331519
   },
   "inventory": {
     "lightgbm": {

@@ -16,4 +16,5 @@ jobs:
             requirements-dev.txt
       - run: pip install -r requirements-dev.txt
       - run: ruff check src app tests
+      - run: mypy src app
       - run: python -m pytest -q

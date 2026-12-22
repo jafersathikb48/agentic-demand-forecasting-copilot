@@ -65,7 +65,8 @@ class Toolbox:
         return {"store": store.upper(), "product": product.upper(),
                 "days_ahead": len(f), "days_recent": len(h),
                 "forecast_daily_mean": round(ahead, 1), "recent_daily_mean": round(recent, 1),
-                "change_pct": round((ahead / max(recent, 1e-9) - 1) * 100, 1),
+                # no recent sales means there is no baseline to compare against
+                "change_pct": round((ahead / recent - 1) * 100, 1) if recent > 0 else None,
                 "price_next": round(float(f["price"].mean()), 2),
                 "price_recent": round(float(h["price"].mean()), 2),
                 "promo_days_recent": int(h["promo"].sum()),

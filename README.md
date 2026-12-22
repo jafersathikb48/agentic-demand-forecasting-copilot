@@ -49,7 +49,7 @@ A tool-calling agent sits on top. It answers questions such as *"What if lead ti
 | Experiment tracking | MLflow |
 | Services and UI | FastAPI, Uvicorn, Pydantic, Streamlit |
 | Agent | Anthropic SDK (optional), offline deterministic router |
-| Quality and delivery | pytest, Ruff, Docker, GitHub Actions |
+| Quality and delivery | pytest, Ruff, mypy, Docker, GitHub Actions |
 
 ## Results
 
@@ -159,6 +159,7 @@ Never commit `.env`; it is listed in `.gitignore`.
 make pipeline    # generate data, backtest, forecast, log to MLflow
 make test        # run the test suite
 make lint        # ruff check src app tests
+make typecheck   # mypy src app
 make dashboard   # Streamlit on http://localhost:8501
 make api         # FastAPI on http://localhost:8000
 ```
@@ -174,7 +175,7 @@ curl -X POST http://localhost:8000/ask -H "Content-Type: application/json" \
 
 ### Docker
 
-Run `make pipeline` on the host first, then `docker compose up --build`. The API is served on port 8000 and the dashboard on port 8501, with `data/` and `reports/` mounted in.
+Run `make pipeline` on the host first, then `docker compose up --build`. The API is served on port 8000 and the dashboard on port 8501, with `data/` and `reports/` mounted in. Both containers run as a non-root user.
 
 ### Optional: Chronos adapter
 
@@ -186,10 +187,10 @@ Run `make pipeline` on the host first, then `docker compose up --build`. The API
 - Chronos is a **stub** in these results and is not in the leaderboard.
 - Hierarchy reconciliation covers total, region, store and store-product (not category).
 - The simulator treats observed (censored) sales as demand; holding cost is 1 per unit per day.
-- Price and promotions are assumed known in backtests.
+- Price and promotions are assumed known in backtests. The 28-day forecast assumes no promotions and the last regular (non-promotion) price.
 - The guardrail checks that numbers exist in tool outputs, not that they are used correctly.
-- The figures above come from an earlier pipeline run recorded in `reports/results.json` and have not been regenerated since the latest code changes.
-- The dashboard's Forecasts and Chat tabs have been checked with the offline router. Its other tabs, the FastAPI service, Docker setup and real LLM adapter have not been tested.
+- The figures above were regenerated with the current code by `make pipeline` and are recorded in `reports/results.json`. Reruns on other platforms can differ in the last decimal places.
+- The FastAPI service and all dashboard tabs have been checked with the offline router, and the API has automated tests. The Docker setup and the Anthropic adapter have not been run end to end.
 
 ## License
 
