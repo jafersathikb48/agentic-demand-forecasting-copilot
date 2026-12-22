@@ -1,4 +1,9 @@
-"""Providers: a deterministic offline mock and an Anthropic tool-calling adapter."""
+"""Agent providers: a rule-based offline router and an Anthropic tool-calling adapter.
+
+The offline router matches keywords and ids in the question to pick one tool, calls it on
+the real data and renders a templated answer from its output. It is used when no
+ANTHROPIC_API_KEY is set and as the fallback when the LLM answer fails the guardrail.
+"""
 import json
 import logging
 import os
@@ -78,7 +83,8 @@ def call_tool(box: Toolbox, name: str, args: dict[str, Any]) -> dict[str, Any]:
     return getattr(box, name)(**clean)
 
 
-def ask_mock(question: str, box: Toolbox) -> dict[str, Any]:
+def ask_offline(question: str, box: Toolbox) -> dict[str, Any]:
+    """Answer with the rule-based router: one tool call and a templated answer."""
     tool, args = route(question, *box.default_series())
     try:
         result = call_tool(box, tool, args)
@@ -126,7 +132,7 @@ def ask_anthropic(question: str, box: Toolbox) -> dict[str, Any]:
         if reply.stop_reason != "tool_use":
             text = "".join(b.text for b in reply.content if b.type == "text")
             if not outputs or ungrounded_numbers(text, outputs):
-                break  # guardrail: fall back to the deterministic answer
+                break  # guardrail: fall back to the offline router's answer
             return {"answer": text, "tool": "llm", "outputs": outputs}
         results = []
         for block in reply.content:
@@ -142,10 +148,10 @@ def ask_anthropic(question: str, box: Toolbox) -> dict[str, Any]:
                             "content": json.dumps(out), "is_error": failed})
         messages += [{"role": "assistant", "content": reply.content},
                      {"role": "user", "content": results}]
-    return ask_mock(question, box)
+    return ask_offline(question, box)
 
 
 def ask(question: str, box: Toolbox) -> dict[str, Any]:
     if os.getenv("ANTHROPIC_API_KEY"):
         return ask_anthropic(question, box)
-    return ask_mock(question, box)
+    return ask_offline(question, box)

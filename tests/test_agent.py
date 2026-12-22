@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 from conftest import load_sample, make_toolbox
 
-from src.agent.agent import ask_mock, call_tool, route
+from src.agent.agent import ask_offline, call_tool, route
 from src.agent.guardrails import ungrounded_numbers
 from src.agent.tools import Toolbox
 
@@ -23,7 +23,7 @@ def box() -> Toolbox:
 ])
 def test_routing_and_grounding(box: Toolbox, question: str, tool: str) -> None:
     assert route(question)[0] == tool
-    reply = ask_mock(question, box)
+    reply = ask_offline(question, box)
     assert reply["outputs"], reply["answer"]
     assert ungrounded_numbers(reply["answer"], reply["outputs"]) == []
 
@@ -43,7 +43,7 @@ def test_routing_matches_whole_words(question: str, tool: str, args: dict) -> No
 
 def test_questions_without_ids_use_the_data(box: Toolbox) -> None:
     assert box.default_series() == ("CA_1", "FOODS_3_090")
-    reply = ask_mock("What is the forecast for next week?", box)
+    reply = ask_offline("What is the forecast for next week?", box)
     assert reply["outputs"][0]["store"] == "CA_1"
 
 
@@ -70,7 +70,7 @@ def test_ids_are_case_insensitive(box: Toolbox) -> None:
 
 
 def test_unknown_ids_are_rejected(box: Toolbox) -> None:
-    reply = ask_mock("Forecast FOODS_9_999 at CA_1", box)
+    reply = ask_offline("Forecast FOODS_9_999 at CA_1", box)
     assert reply["outputs"] == [] and "unknown" in reply["answer"]
     with pytest.raises(ValueError):
         box.compare_models("WI")
@@ -95,7 +95,7 @@ def test_explain_without_recent_sales(box: Toolbox) -> None:
     quiet = Toolbox(hist, box.backtest, box.forecast)
     out = quiet.explain_forecast("CA_1", "HOBBIES_1_348")
     assert out["change_pct"] is None
-    reply = ask_mock("Why is the forecast for HOBBIES_1_348 at CA_1 high?", quiet)
+    reply = ask_offline("Why is the forecast for HOBBIES_1_348 at CA_1 high?", quiet)
     assert "no recent sales" in reply["answer"]
     assert ungrounded_numbers(reply["answer"], reply["outputs"]) == []
 

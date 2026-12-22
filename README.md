@@ -40,7 +40,7 @@ M5 has no promotion or stockout flags. Instead of inventing them, a `discount` f
 | **Reconciliation** | Bottom-up and MinT with a shrunk covariance. |
 | **Price-reduction uplift** | Double machine learning on log sales. |
 | **Inventory** | Safety stock, reorder point, order quantity and a Monte Carlo (s, Q) simulator with lost sales. |
-| **Agent** | Five tools (forecast, model comparison, forecast explanation, policy simulation, reorder recommendations). Uses an offline deterministic router by default, or Anthropic tool calling when `ANTHROPIC_API_KEY` is set. A guardrail rejects answers with ungrounded numbers and falls back to the deterministic answer. |
+| **Agent** | Five tools (forecast, model comparison, forecast explanation, policy simulation, reorder recommendations). Uses Anthropic tool calling when `ANTHROPIC_API_KEY` is set; without a key, a rule-based offline router picks the tool from keywords and ids in the question and answers from a template. A guardrail rejects LLM answers with ungrounded numbers and falls back to the offline router's answer. |
 | **Interfaces** | FastAPI (`POST /ask`, `GET /health`) and a Streamlit dashboard. |
 | **Tracking** | Pipeline results are logged to a local MLflow SQLite store. |
 
@@ -58,7 +58,7 @@ M5 has no promotion or stockout flags. Instead of inventing them, a `discount` f
 | Data and modelling | pandas, NumPy, PyArrow, scikit-learn, LightGBM, statsmodels |
 | Experiment tracking | MLflow |
 | Services and UI | FastAPI, Uvicorn, Pydantic, Streamlit |
-| Agent | Anthropic SDK (optional), offline deterministic router |
+| Agent | Anthropic SDK (optional), rule-based offline router |
 | Quality and delivery | pytest, Ruff, mypy, Docker, GitHub Actions |
 
 ## Results
@@ -138,7 +138,7 @@ docs/                  data dictionary and screenshots
 - **Direct 28-day forecasting:** demand lags are at least 28 days old, which avoids leakage but ignores the latest signal at short horizons.
 - **Best-selling items only:** keeps daily series dense enough to forecast and the pipeline to a few minutes, at the cost of excluding intermittent items.
 - **Locally scaled split conformal intervals:** simple, but no guarantee under drift.
-- **Grounded agent:** it falls back to a deterministic answer if an LLM states an ungrounded number, and only the five registered tools can be called.
+- **Grounded agent:** it falls back to the rule-based offline answer if an LLM states an ungrounded number, and only the five registered tools can be called.
 
 ## Getting Started
 
