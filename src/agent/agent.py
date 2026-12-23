@@ -1,7 +1,7 @@
 """Agent providers: a rule-based offline router and an Anthropic tool-calling adapter.
 
 The offline router matches keywords and ids in the question to pick one tool, calls it on
-the real data and renders a templated answer from its output. It is used when no
+the data and renders a templated answer from its output. It is used when no
 ANTHROPIC_API_KEY is set and as the fallback when the LLM answer fails the guardrail.
 """
 import json
