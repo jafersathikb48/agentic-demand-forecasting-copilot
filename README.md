@@ -76,7 +76,7 @@ Inventory, 6-month simulation, mean per series:
 
 The LightGBM policy held about 10% less stock but ran out more often, which fits its negative bias. Neither policy is better on everything.
 
-## How it fits together
+## How it works
 
 ```mermaid
 flowchart LR
@@ -126,9 +126,6 @@ To use a real LLM, copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY` (an
 ```bash
 make data        # download M5 (48 MB, checksum verified) and prepare data/
 make pipeline    # data, then backtest, forecast and MLflow logging (about 6 minutes)
-make test        # tests on the small sample in tests/data
-make lint        # ruff check src app tests
-make typecheck   # mypy src app
 make dashboard   # Streamlit on http://localhost:8501
 make api         # FastAPI on http://localhost:8000
 ```
@@ -147,6 +144,14 @@ Store ids look like `CA_1` and item ids like `FOODS_3_090`. Model comparisons al
 For Docker, run `make pipeline` on the host first and then `docker compose up --build`. The API is on port 8000 and the dashboard on 8501, with `data/` and `reports/` mounted in. Both containers run as a non-root user.
 
 Chronos is optional: `pip install chronos-forecasting torch`, then `make pipeline`. Without it the adapter is a labelled stub (seasonal naive) and stays out of the leaderboard.
+
+## Tests
+
+```bash
+make test        # tests on the small sample in tests/data
+make lint        # ruff check src app tests
+make typecheck   # mypy src app
+```
 
 ## Limitations
 
